@@ -1,0 +1,1384 @@
+---
+title: "Final-project coding"
+editor: visual
+format: 
+  html:
+    embed-resources: true
+---
+
+```{r}
+#After that we will discuss each distribution. This process is repeated for different sample sizes and parameter settings to assess the accuracy and stability of the estimates.
+
+# Part 1: Gaussian distribution N(0, 1)
+
+# 1. Simulation settings
+
+set.seed(5061)  # Make the simulation reproducible
+
+mu <- 0       # Population mean
+sigma <- 1    # Population standard deviation
+
+sample_sizes <- c(20, 50, 300, 500, 1000)
+B <- 5000     # Monte Carlo repetitions per sample size
+
+```
+
+```{r}
+# 2. Calculate the true entropy 
+# The population parameters are fixed, so the true entropy
+# is the same for every sample size.
+# All logarithms are natural; entropy is measured in nats.
+
+true_entropy <- 0.5 * log(2 * pi * exp(1) * sigma^2)
+
+print(true_entropy)
+#the ture entropy number is 1.418939
+```
+
+```{r}
+# 3. Define the entropy estimator
+# Input: one sample x
+# Output: estimated Gaussian entropy
+# var(x) calculates sample variance with denominator n - 1.
+
+estimate_gaussian_entropy <- function(x) {
+  0.5 * log(2 * pi * exp(1) * var(x))
+}
+
+
+# 4. Define the simulation for one sample size 
+# Generate B independent samples and estimate entropy
+# separately for each sample.
+
+simulate_gaussian <- function(n, mu, sigma, B) {
+  
+  truth <- 0.5 * log(2 * pi * exp(1) * sigma^2)
+  
+  estimates <- replicate(B, {
+    x <- rnorm(n, mean = mu, sd = sigma)
+    estimate_gaussian_entropy(x)
+  })
+  
+  data.frame(
+    distribution = "Gaussian",
+    mu = mu,
+    sigma = sigma,
+    n = n,
+    repetition = seq_len(B),
+    true_entropy = truth,
+    estimated_entropy = estimates,
+    error = estimates - truth
+  )
+}
+
+# 5. Run the simulation for all five n ={20,50,300,500,1000} sample sizes
+
+gaussian_runs <- lapply(sample_sizes, function(n) {
+  simulate_gaussian(
+    n = n,
+    mu = mu,
+    sigma = sigma,
+    B = B
+  )
+})
+
+# Combine the individual simulation results.
+gaussian_results <- do.call(rbind, gaussian_runs)
+rownames(gaussian_results) <- NULL
+
+# 6. Summarise estimation performance 
+# Bias: average error; values near zero are desirable.
+# SD: variability of estimates across repeated samples.
+# RMSE: overall error relative to the true entropy.
+
+summarise_gaussian <- function(dat) {
+  
+  data.frame(
+    distribution = "Gaussian",
+    n = dat$n[1],
+    repetitions = nrow(dat),
+    true_entropy = dat$true_entropy[1],
+    mean_estimate = mean(dat$estimated_entropy),
+    bias = mean(dat$error),
+    sd_estimate = sd(dat$estimated_entropy),
+    rmse = sqrt(mean(dat$error^2))
+  )
+}
+
+gaussian_summary <- do.call(
+  rbind,
+  lapply(gaussian_runs, summarise_gaussian)
+)
+
+rownames(gaussian_summary) <- NULL
+
+
+# 7. Check and display the results 
+
+stopifnot(
+  nrow(gaussian_results) == length(sample_sizes) * B,
+  all(is.finite(gaussian_results$estimated_entropy)),
+  all(gaussian_summary$repetitions == B)
+)
+
+print(gaussian_summary, digits = 5, row.names = FALSE)
+
+## In this Gaussian simulation, larger samples produced more
+# accurate and stable entropy estimates; the true entropy remained fixed.
+```
+
+```{r}
+# 8. Plot Bias, SD, and RMSE against sample size 
+
+plot_gaussian_performance <- function(summary_data) {
+  
+  # Restore the original graphics settings when finished.
+  old_par <- par(no.readonly = TRUE)
+  on.exit(par(old_par))
+  
+  par(mfrow = c(1, 3), mar = c(4, 4, 3, 1))
+  
+  metrics <- c("bias", "sd_estimate", "rmse")
+  titles <- c("Bias", "Stability: SD", "Accuracy: RMSE")
+  plot_colors <- c("pink", "red", "blue")
+  
+  for (j in seq_along(metrics)) {
+    
+    values <- summary_data[[metrics[j]]]
+    
+    plot(
+      summary_data$n,
+      values,
+      type = "b",
+      pch = 16,
+      lwd = 2,
+      col = plot_colors[j],
+      ylim = range(c(0, values)),
+      xlab = "Sample size",
+      ylab = titles[j],
+      main = titles[j]
+    )
+    
+    abline(h = 0, col = "green", lty = 2)
+  }
+}
+
+plot_gaussian_performance(gaussian_summary)
+
+
+# 9. Save results for the report
+# The output folder is created inside the working directory.
+
+dir.create("output", showWarnings = FALSE)
+
+# Summary table: one row per sample size.
+write.csv(
+  gaussian_summary,
+  file = "output/gaussian_summary.csv",
+  row.names = FALSE
+)
+
+# All individual estimates, retained for later analysis.
+saveRDS(
+  gaussian_results,
+  file = "output/gaussian_results.rds"
+)
+
+# PDF figure for use in LaTeX.
+pdf(
+  file = "output/gaussian_performance.pdf",
+  width = 12,
+  height = 4
+)
+
+plot_gaussian_performance(gaussian_summary)
+
+dev.off()
+
+cat("\nFiles saved in:\n")
+print(file.path(getwd(), "output"))
+
+# Bias: Gradually approaches 0 from negative values, indicating a decreasing average degree of underestimation. SD: Decreases as the sample size increases, resulting in more stable estimates. RMSE: Decreases as the sample size increases, leading to more accurate overall estimates.
+```
+
+```{r}
+
+# Part 2: Exponential distribution with rate = 1
+
+# 1. Simulation settings
+
+set.seed(5062)  # Make this simulation reproducible
+
+lambda <- 1   # Population rate parameter
+
+sample_sizes <- c(20, 50, 300, 500, 1000)
+B <- 5000     # Monte Carlo repetitions per sample size
+
+
+
+```
+
+```{r}
+# 2. Calculate the true entropy ------------------------------
+# The rate parameter is fixed, so the true entropy
+# is the same for every sample size.
+# All logarithms are natural; entropy is measured in nats.
+
+true_entropy_exp <- 1 - log(lambda)
+
+print(true_entropy_exp)
+```
+
+```{r}
+# 3. Define the plug-in entropy estimator
+# Input: one sample x
+# Output: estimated exponential entropy
+# The estimated rate is 1 / mean(x).
+# Substitution gives: h_hat = 1 + log(mean(x)).
+
+estimate_exponential_entropy <- function(x) {
+  1 + log(mean(x))
+}
+
+
+# 4. Define the simulation for one sample size ----------------
+# Generate B independent samples and estimate entropy
+# separately for each sample.
+
+simulate_exponential <- function(n, lambda, B) {
+  
+  truth <- 1 - log(lambda)
+  
+  estimates <- replicate(B, {
+    x <- rexp(n, rate = lambda)
+    estimate_exponential_entropy(x)
+  })
+  
+  data.frame(
+    distribution = "Exponential",
+    lambda = lambda,
+    n = n,
+    repetition = seq_len(B),
+    true_entropy = truth,
+    estimated_entropy = estimates,
+    error = estimates - truth
+  )
+}
+
+
+# 5. Run the simulation for all five sample sizes -------------
+
+exponential_runs <- lapply(sample_sizes, function(n) {
+  simulate_exponential(
+    n = n,
+    lambda = lambda,
+    B = B
+  )
+})
+
+# Combine the individual simulation results.
+exponential_results <- do.call(rbind, exponential_runs)
+rownames(exponential_results) <- NULL
+
+# 6. Summarise estimation performance ------------------------
+# Bias: average error; values near zero are desirable.
+# SD: variability of estimates across repeated samples.
+# RMSE: overall error relative to the true entropy.
+
+summarise_exponential <- function(dat) {
+  
+  data.frame(
+    distribution = "Exponential",
+    n = dat$n[1],
+    repetitions = nrow(dat),
+    true_entropy = dat$true_entropy[1],
+    mean_estimate = mean(dat$estimated_entropy),
+    bias = mean(dat$error),
+    sd_estimate = sd(dat$estimated_entropy),
+    rmse = sqrt(mean(dat$error^2))
+  )
+}
+
+exponential_summary <- do.call(
+  rbind,
+  lapply(exponential_runs, summarise_exponential)
+)
+
+rownames(exponential_summary) <- NULL
+
+
+# 7. Check and display the results ----------------------------
+
+stopifnot(
+  nrow(exponential_results) == length(sample_sizes) * B,
+  all(is.finite(exponential_results$estimated_entropy)),
+  all(exponential_summary$repetitions == B)
+)
+
+print(exponential_summary, digits = 5, row.names = FALSE)
+
+#As the sample size increases, SD and RMSE continue to decrease, making the estimates more stable and accurate; the average estimates are generally close to the true entropy of 1.
+```
+
+```{r}
+# 8. Plot Bias, SD, and RMSE against sample size
+
+plot_exponential_performance <- function(summary_data) {
+  
+  # Restore the original graphics settings when finished.
+  old_par <- par(no.readonly = TRUE)
+  on.exit(par(old_par))
+  
+  par(mfrow = c(1, 3), mar = c(4, 4, 3, 1))
+  
+  metrics <- c("bias", "sd_estimate", "rmse")
+  titles <- c("Bias", "Stability: SD", "Accuracy: RMSE")
+  plot_colors <- c("pink", "red", "blue")
+  
+  for (j in seq_along(metrics)) {
+    
+    values <- summary_data[[metrics[j]]]
+    
+    plot(
+      summary_data$n,
+      values,
+      type = "b",
+      pch = 16,
+      lwd = 2,
+      col = plot_colors[j],
+      ylim = range(c(0, values)),
+      xlab = "Sample size",
+      ylab = titles[j],
+      main = titles[j]
+    )
+    
+    abline(h = 0, col = "green", lty = 2)
+  }
+}
+
+plot_exponential_performance(exponential_summary)
+
+
+# 9. Save results for the report ------------------------------
+# The output folder is created inside the working directory.
+
+dir.create("output", showWarnings = FALSE)
+
+# Summary table: one row per sample size.
+write.csv(
+  exponential_summary,
+  file = "output/exponential_summary.csv",
+  row.names = FALSE
+)
+
+# All individual estimates, retained for later analysis.
+saveRDS(
+  exponential_results,
+  file = "output/exponential_results.rds"
+)
+
+# PDF figure for use in LaTeX.
+pdf(
+  file = "output/exponential_performance.pdf",
+  width = 12,
+  height = 4
+)
+
+plot_exponential_performance(exponential_summary)
+
+dev.off()
+
+cat("\nFiles saved in:\n")
+print(file.path(getwd(), "output"))
+
+#As the sample size increases, the negative bias tends to approach 0, and the SD and RMSE decrease, indicating that the estimation becomes more stable and overall more accurate. However, there is still some estimation fluctuation even with a larger sample size.
+```
+
+```{r}
+#we summaries the data to latex
+# Gaussian table
+cat(knitr::kable(
+  gaussian_summary[
+    , c("n", "true_entropy", "mean_estimate",
+        "bias", "sd_estimate", "rmse")
+  ],
+  format = "latex",
+  booktabs = TRUE,
+  digits = 5,
+  row.names = FALSE,
+  col.names = c(
+    "Sample size", "True entropy", "Mean estimate",
+    "Bias", "SD", "RMSE"
+  )
+))
+# Exponential table
+cat(knitr::kable(
+  exponential_summary[
+    , c("n", "true_entropy", "mean_estimate",
+        "bias", "sd_estimate", "rmse")
+  ],
+  format = "latex",
+  booktabs = TRUE,
+  digits = 5,
+  row.names = FALSE,
+  col.names = c(
+    "Sample size", "True entropy", "Mean estimate",
+    "Bias", "SD", "RMSE"
+  )
+))
+```
+
+```{r}
+# then we discuss the discrete situation 
+#part 3 Bernoulli Entropy Estimation 
+# Use Monte Carlo simulations to assess the accuracy and
+# stability of the plug-in entropy estimator as sample size grows.
+# Compare two settings:
+# p = 0.5: balanced outcomes
+# p = 0.01: a rare success event
+# Evaluate bias, SD, and RMSE, and examine how often a sample
+# misses one category, resulting in an entropy estimate of zero.
+# 1. Simulation settings
+set.seed(5063)  # Make the simulation reproducible
+p_values <- c(0.5, 0.01)                 # Balanced and rare-event settings
+sample_sizes <- c(20, 50, 300, 500, 1000)
+B <- 5000                               # Monte Carlo repetitions
+```
+
+```{r}
+# 2. Calculate the true entropy 
+# H = -p * log(p) - (1 - p) * log(1 - p)
+# Natural logarithms give entropy in nats.
+# Terms with probability zero contribute zero: 0 * log(0) = 0.
+
+bernoulli_entropy <- function(p) {
+  probabilities <- c(p, 1 - p)
+  positive_probabilities <- probabilities[probabilities > 0]
+  
+  -sum(positive_probabilities * log(positive_probabilities))
+}
+
+bernoulli_truth <- data.frame(
+  distribution = "Bernoulli",
+  p = p_values,
+  true_entropy = sapply(p_values, bernoulli_entropy)
+)
+
+print(bernoulli_truth, digits = 6, row.names = FALSE)
+```
+
+```{r}
+# 3. Define the plug-in entropy estimator 
+# Input: one Bernoulli sample containing zeros and ones
+# The sample mean estimates the probability of success.
+# If all observations are identical, estimated entropy is zero.
+
+estimate_bernoulli_entropy <- function(x) {
+  p_hat <- mean(x)
+  
+  bernoulli_entropy(p_hat)
+}
+
+# 4. Define the Monte Carlo simulation
+# Generate B independent samples for a given n and p.
+# Store one entropy estimate and diagnostic per repetition.
+
+simulate_bernoulli <- function(n, p, B) {
+  
+  true_entropy <- bernoulli_entropy(p)
+  
+  simulation_output <- replicate(B, {
+    x <- rbinom(n, size = 1, prob = p)
+    
+    c(
+      estimated_entropy = estimate_bernoulli_entropy(x),
+      missing_category = as.numeric(
+        all(x == 0) || all(x == 1)
+      )
+    )
+  })
+  
+  data.frame(
+    distribution = "Bernoulli",
+    p = p,
+    n = n,
+    repetition = seq_len(B),
+    true_entropy = true_entropy,
+    estimated_entropy = simulation_output["estimated_entropy", ],
+    error = simulation_output["estimated_entropy", ] - true_entropy,
+    missing_category = simulation_output["missing_category", ] == 1
+  )
+}
+
+# 5. Run simulations across parameter settings and sample sizes 
+
+bernoulli_settings <- expand.grid(
+  n = sample_sizes,
+  p = p_values
+)
+
+bernoulli_runs <- lapply(
+  seq_len(nrow(bernoulli_settings)),
+  function(i) {
+    simulate_bernoulli(
+      n = bernoulli_settings$n[i],
+      p = bernoulli_settings$p[i],
+      B = B
+    )
+  }
+)
+
+# Combine the individual simulation results.
+bernoulli_results <- do.call(rbind, bernoulli_runs)
+rownames(bernoulli_results) <- NULL
+
+# 6. Summarise estimation performance 
+
+summarise_bernoulli <- function(dat) {
+  
+  data.frame(
+    distribution = dat$distribution[1],
+    p = dat$p[1],
+    n = dat$n[1],
+    repetitions = nrow(dat),
+    true_entropy = dat$true_entropy[1],
+    mean_estimate = mean(dat$estimated_entropy),
+    bias = mean(dat$error),
+    sd_estimate = sd(dat$estimated_entropy),
+    rmse = sqrt(mean(dat$error^2))
+  )
+}
+
+bernoulli_summary <- do.call(
+  rbind,
+  lapply(bernoulli_runs, summarise_bernoulli)
+)
+
+rownames(bernoulli_summary) <- NULL
+
+# Basic checks on the simulation output.
+stopifnot(
+  nrow(bernoulli_results) ==
+    length(p_values) * length(sample_sizes) * B,
+  all(is.finite(bernoulli_results$estimated_entropy)),
+  all(bernoulli_results$estimated_entropy >= 0),
+  all(bernoulli_results$estimated_entropy <= log(2) + 1e-12),
+  all(bernoulli_summary$repetitions == B)
+)
+
+# 7a. Display results for the balanced setting p=0.5
+
+bernoulli_balanced_summary <- subset(
+  bernoulli_summary,
+  p == 0.5
+)
+
+print(
+  bernoulli_balanced_summary,
+  digits = 6,
+  row.names = FALSE
+)
+
+# 7b. Display results for the rare-event setting p=0.01
+
+bernoulli_rare_summary <- subset(
+  bernoulli_summary,
+  p == 0.01
+)
+
+print(
+  bernoulli_rare_summary,
+  digits = 6,
+  row.names = FALSE
+)
+# For both settings, larger samples reduced absolute bias, SD,
+# and RMSE, indicating improved accuracy and stability.
+# Both estimators underestimated entropy on average.
+# The rare-event setting (p = 0.01) had higher SD and RMSE
+# than the balanced setting (p = 0.5) at every sample size.
+```
+
+```{r}
+# 8. Define the performance plotting function 
+
+plot_bernoulli_performance <- function(summary_data) {
+  
+  old_par <- par(no.readonly = TRUE)
+  on.exit(par(old_par))
+  
+  par(
+    mfrow = c(1, 3),
+    mar = c(4.5, 4.5, 3, 1),
+    oma = c(0, 0, 2, 0)
+  )
+  
+  summary_data <- summary_data[order(summary_data$n), ]
+  
+  plot(
+    summary_data$n,
+    summary_data$bias,
+    type = "b",
+    pch = 19,
+    col = "pink",
+    lwd = 2,
+    xlab = "Sample size",
+    ylab = "Bias",
+    main = "Bias",
+    ylim = range(c(0, summary_data$bias))
+  )
+  abline(h = 0, lty = 2, col = "green")
+  
+  plot(
+    summary_data$n,
+    summary_data$sd_estimate,
+    type = "b",
+    pch = 19,
+    col = "orangered",
+    lwd = 2,
+    xlab = "Sample size",
+    ylab = "SD",
+    main = "Stability: SD",
+    ylim = c(0, max(summary_data$sd_estimate) * 1.1)
+  )
+  abline(h = 0, lty = 2, col = "red")
+  
+  plot(
+    summary_data$n,
+    summary_data$rmse,
+    type = "b",
+    pch = 19,
+    col = "blue",
+    lwd = 2,
+    xlab = "Sample size",
+    ylab = "RMSE",
+    main = "Accuracy: RMSE",
+    ylim = c(0, max(summary_data$rmse) * 1.1)
+  )
+  abline(h = 0, lty = 2, col = "green")
+  
+  mtext(
+    paste("Bernoulli distribution: p =", summary_data$p[1]),
+    side = 3,
+    outer = TRUE,
+    line = 0.5
+  )
+}
+
+# Display the performance plots for p = 0.5.
+
+plot_bernoulli_performance(bernoulli_balanced_summary)
+
+# Display the performance plots for p = 0.01.
+
+plot_bernoulli_performance(bernoulli_rare_summary)
+```
+
+```{r}
+# 9. Examine missing categories 
+# A category is missing when the sample contains only zeros
+# or only ones. In either case, the estimated entropy is zero.
+# The theoretical probability is (1 - p)^n + p^n.
+
+bernoulli_missing_summary <- do.call(
+  rbind,
+  lapply(bernoulli_runs, function(dat) {
+    
+    p <- dat$p[1]
+    n <- dat$n[1]
+    
+    data.frame(
+      p = p,
+      n = n,
+      missing_category_rate = mean(dat$missing_category),
+      theoretical_missing_rate = (1 - p)^n + p^n
+    )
+  })
+)
+
+rownames(bernoulli_missing_summary) <- NULL
+
+print(
+  bernoulli_missing_summary,
+  digits = 6,
+  row.names = FALSE
+)
+#Rare categories are prone to being overlooked in small samples, but as the sample size increases, the occurrence of such omissions significantly decreases.
+```
+
+```{r}
+# 10. Save numerical results and plots 
+
+dir.create("output", showWarnings = FALSE)
+
+write.csv(
+  bernoulli_summary,
+  file = file.path("output", "bernoulli_summary.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  bernoulli_missing_summary,
+  file = file.path("output", "bernoulli_missing_summary.csv"),
+  row.names = FALSE
+)
+
+saveRDS(
+  bernoulli_results,
+  file = file.path("output", "bernoulli_results.rds")
+)
+
+# Save the balanced-setting plots.
+pdf(
+  file = file.path("output", "bernoulli_balanced_performance.pdf"),
+  width = 12,
+  height = 4.5
+)
+plot_bernoulli_performance(bernoulli_balanced_summary)
+invisible(dev.off())
+
+# Save the rare-event-setting plots.
+pdf(
+  file = file.path("output", "bernoulli_rare_performance.pdf"),
+  width = 12,
+  height = 4.5
+)
+plot_bernoulli_performance(bernoulli_rare_summary)
+invisible(dev.off())
+
+cat("Files saved in:\n")
+print(file.path(getwd(), "output"))
+```
+
+```{r}
+# Part 4: Categorical Entropy Estimation
+
+# Use Monte Carlo simulations to assess the accuracy and
+# stability of the plug-in entropy estimator as sample size grows.
+# Compare two settings with four categories:
+# Balanced: all categories have equal probabilities.
+# Rare categories: one common category and three rare categories.
+# Evaluate bias, SD, and RMSE, and examine missing categories.
+
+# 1. Simulation settings 
+
+set.seed(5064)  # Make the simulation reproducible
+
+sample_sizes <- c(20, 50, 300, 500, 1000)
+B <- 5000
+
+# Keep the number of categories fixed to compare probability imbalance.
+categorical_probabilities <- list(
+  Balanced = c(0.25, 0.25, 0.25, 0.25),
+  Rare = c(0.97, 0.01, 0.01, 0.01)
+)
+```
+
+```{r}
+# 2. Calculate the true entropy 
+# Natural logarithms give entropy in nats.
+# Zero-probability terms contribute zero.
+
+categorical_entropy <- function(probabilities) {
+  
+  positive_probabilities <- probabilities[probabilities > 0]
+  
+  -sum(positive_probabilities * log(positive_probabilities))
+}
+
+categorical_truth <- data.frame(
+  distribution = "Categorical",
+  setting = names(categorical_probabilities),
+  K = sapply(categorical_probabilities, length),
+  true_entropy = sapply(
+    categorical_probabilities,
+    categorical_entropy
+  )
+)
+
+rownames(categorical_truth) <- NULL
+
+print(categorical_truth, digits = 6, row.names = FALSE)
+```
+
+```{r}
+# 3. Define the plug-in entropy estimator 
+# Input: a sample x with category labels 1, ..., K
+# Estimate each category probability by its sample proportion.
+# Keep unobserved categories as zero counts.
+
+estimate_categorical_entropy <- function(x, K) {
+  
+  counts <- tabulate(x, nbins = K)
+  p_hat <- counts / length(x)
+  
+  categorical_entropy(p_hat)
+}
+# 4. Define the Monte Carlo simulation
+# Generate a new independent sample in each repetition.
+# Store the entropy estimate and the number of missing categories.
+
+simulate_categorical <- function(n, probabilities, setting, B) {
+  
+  K <- length(probabilities)
+  true_entropy <- categorical_entropy(probabilities)
+  
+  simulation_output <- replicate(B, {
+    
+    x <- sample(
+      seq_len(K),
+      size = n,
+      replace = TRUE,
+      prob = probabilities
+    )
+    
+    counts <- tabulate(x, nbins = K)
+    
+    c(
+      estimated_entropy = estimate_categorical_entropy(x, K),
+      n_missing = sum(counts == 0)
+    )
+  })
+  
+  data.frame(
+    distribution = "Categorical",
+    setting = setting,
+    K = K,
+    n = n,
+    repetition = seq_len(B),
+    true_entropy = true_entropy,
+    estimated_entropy = simulation_output["estimated_entropy", ],
+    error = simulation_output["estimated_entropy", ] - true_entropy,
+    missing_category = simulation_output["n_missing", ] > 0,
+    n_missing = simulation_output["n_missing", ]
+  )
+}
+
+# 5. Run simulations across settings and sample sizes 
+
+categorical_settings <- expand.grid(
+  n = sample_sizes,
+  setting = names(categorical_probabilities),
+  stringsAsFactors = FALSE
+)
+
+categorical_runs <- lapply(
+  seq_len(nrow(categorical_settings)),
+  function(i) {
+    
+    setting_name <- categorical_settings$setting[i]
+    
+    simulate_categorical(
+      n = categorical_settings$n[i],
+      probabilities = categorical_probabilities[[setting_name]],
+      setting = setting_name,
+      B = B
+    )
+  }
+)
+
+# Combine the individual simulation results.
+categorical_results <- do.call(rbind, categorical_runs)
+rownames(categorical_results) <- NULL
+
+# 6. Summarise estimation performance
+summarise_categorical <- function(dat) {
+  
+  data.frame(
+    distribution = dat$distribution[1],
+    setting = dat$setting[1],
+    K = dat$K[1],
+    n = dat$n[1],
+    repetitions = nrow(dat),
+    true_entropy = dat$true_entropy[1],
+    mean_estimate = mean(dat$estimated_entropy),
+    bias = mean(dat$error),
+    sd_estimate = sd(dat$estimated_entropy),
+    rmse = sqrt(mean(dat$error^2))
+  )
+}
+
+categorical_summary <- do.call(
+  rbind,
+  lapply(categorical_runs, summarise_categorical)
+)
+
+rownames(categorical_summary) <- NULL
+
+# Check sample counts, finite estimates, and entropy bounds.
+stopifnot(
+  nrow(categorical_results) ==
+    length(categorical_probabilities) * length(sample_sizes) * B,
+  all(is.finite(categorical_results$estimated_entropy)),
+  all(categorical_results$estimated_entropy >= 0),
+  all(
+    categorical_results$estimated_entropy <=
+      log(categorical_results$K) + 1e-12
+  ),
+  all(categorical_summary$repetitions == B)
+)
+
+# 7a. Display results for the balanced setting 
+
+categorical_balanced_summary <- subset(
+  categorical_summary,
+  setting == "Balanced"
+)
+
+print(
+  categorical_balanced_summary,
+  digits = 6,
+  row.names = FALSE
+)
+
+# 7b. Display results for the rare-category setting 
+categorical_rare_summary <- subset(
+  categorical_summary,
+  setting == "Rare"
+)
+
+print(
+  categorical_rare_summary,
+  digits = 6,
+  row.names = FALSE
+)
+```
+
+```{r}
+# 8. Define the performance plotting function 
+
+plot_categorical_performance <- function(summary_data) {
+  
+  old_par <- par(no.readonly = TRUE)
+  on.exit(par(old_par))
+  
+  par(
+    mfrow = c(1, 3),
+    mar = c(4.5, 4.5, 3, 1),
+    oma = c(0, 0, 2, 0)
+  )
+  
+  summary_data <- summary_data[order(summary_data$n), ]
+  
+  plot(
+    summary_data$n,
+    summary_data$bias,
+    type = "b",
+    pch = 19,
+    col = "pink",
+    lwd = 2,
+    xlab = "Sample size",
+    ylab = "Bias",
+    main = "Bias",
+    ylim = range(c(0, summary_data$bias))
+  )
+  abline(h = 0, lty = 2, col = "green")
+  
+  plot(
+    summary_data$n,
+    summary_data$sd_estimate,
+    type = "b",
+    pch = 19,
+    col = "orangered",
+    lwd = 2,
+    xlab = "Sample size",
+    ylab = "SD",
+    main = "Stability: SD",
+    ylim = c(0, max(summary_data$sd_estimate) * 1.1)
+  )
+  abline(h = 0, lty = 2, col = "red")
+  
+  plot(
+    summary_data$n,
+    summary_data$rmse,
+    type = "b",
+    pch = 19,
+    col = "blue",
+    lwd = 2,
+    xlab = "Sample size",
+    ylab = "RMSE",
+    main = "Accuracy: RMSE",
+    ylim = c(0, max(summary_data$rmse) * 1.1)
+  )
+  abline(h = 0, lty = 2, col = "green")
+  
+  mtext(
+    paste0(
+      "Categorical distribution: ",
+      summary_data$setting[1],
+      " (K = ", summary_data$K[1], ")"
+    ),
+    side = 3,
+    outer = TRUE,
+    line = 0.5
+  )
+}
+
+# Display the performance plots for the balanced setting.
+
+plot_categorical_performance(categorical_balanced_summary)
+
+# Display the performance plots for the rare-category setting.
+
+plot_categorical_performance(categorical_rare_summary)
+```
+
+```{r}
+# 9. Examine missing categories 
+# missing_category_rate: proportion of samples missing any category
+# mean_missing_categories: average number of missing categories
+# theoretical_mean_missing: sum of the category absence probabilities
+# zero_entropy_rate: proportion of samples with only one observed category
+
+categorical_missing_summary <- do.call(
+  rbind,
+  lapply(categorical_runs, function(dat) {
+    
+    setting_name <- dat$setting[1]
+    probabilities <- categorical_probabilities[[setting_name]]
+    n <- dat$n[1]
+    K <- dat$K[1]
+    
+    data.frame(
+      setting = setting_name,
+      K = K,
+      n = n,
+      missing_category_rate = mean(dat$missing_category),
+      mean_missing_categories = mean(dat$n_missing),
+      theoretical_mean_missing = sum((1 - probabilities)^n),
+      zero_entropy_rate = mean(dat$n_missing == K - 1)
+    )
+  })
+)
+
+rownames(categorical_missing_summary) <- NULL
+
+print(
+  subset(categorical_missing_summary, setting == "Balanced"),
+  digits = 6,
+  row.names = FALSE
+)
+
+print(
+  subset(categorical_missing_summary, setting == "Rare"),
+  digits = 6,
+  row.names = FALSE
+)
+```
+
+```{r}
+# 10. Save numerical results and plots 
+
+dir.create("output", showWarnings = FALSE)
+
+write.csv(
+  categorical_summary,
+  file = file.path("output", "categorical_summary.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  categorical_missing_summary,
+  file = file.path("output", "categorical_missing_summary.csv"),
+  row.names = FALSE
+)
+
+saveRDS(
+  categorical_results,
+  file = file.path("output", "categorical_results.rds")
+)
+
+# Save the balanced-setting plots.
+pdf(
+  file = file.path("output", "categorical_balanced_performance.pdf"),
+  width = 12,
+  height = 4.5
+)
+plot_categorical_performance(categorical_balanced_summary)
+invisible(dev.off())
+
+# Save the rare-category-setting plots.
+pdf(
+  file = file.path("output", "categorical_rare_performance.pdf"),
+  width = 12,
+  height = 4.5
+)
+plot_categorical_performance(categorical_rare_summary)
+invisible(dev.off())
+
+cat("Files saved in:\n")
+print(file.path(getwd(), "output"))
+```
+
+```{r}
+# Generate a LaTeX table directly from the simulation summary.
+
+bernoulli_table <- bernoulli_summary[
+  , c("p", "n", "true_entropy", "mean_estimate",
+      "bias", "sd_estimate", "rmse")
+]
+
+bernoulli_latex <- knitr::kable(
+  bernoulli_table,
+  format = "latex",
+  booktabs = TRUE,
+  row.names = FALSE,
+  digits = c(2, 0, 6, 6, 6, 6, 6),
+  col.names = c(
+    "p", "n", "True entropy", "Mean estimate",
+    "Bias", "SD", "RMSE"
+  ),
+  caption = paste(
+    "Bernoulli entropy estimation with",
+    "5000 repetitions per setting."
+  ),
+  label = "bernoulli-results"
+)
+
+cat(bernoulli_latex)
+```
+
+```{r}
+categorical_table <- categorical_summary[
+  , c("setting", "n", "true_entropy", "mean_estimate",
+      "bias", "sd_estimate", "rmse")
+]
+
+categorical_latex <- knitr::kable(
+  categorical_table,
+  format = "latex",
+  booktabs = TRUE,
+  row.names = FALSE,
+  digits = c(0, 0, 6, 6, 6, 6, 6),
+  col.names = c(
+    "Setting", "n", "True entropy", "Mean estimate",
+    "Bias", "SD", "RMSE"
+  ),
+  caption = paste(
+    "Categorical entropy estimation with four categories",
+    "and 5000 repetitions per setting.",
+    "Balanced probabilities are (0.25, 0.25, 0.25, 0.25);",
+    "rare-category probabilities are (0.97, 0.01, 0.01, 0.01)."
+  ),
+  label = "categorical-results"
+)
+
+cat(categorical_latex)
+```
+
+```{r}
+# Combine missing-category results from both distributions.
+# Convert proportions to percentages.
+
+bernoulli_missing_table <- data.frame(
+  distribution = "Bernoulli",
+  setting = ifelse(
+    bernoulli_missing_summary$p == 0.5,
+    "Balanced", "Rare"
+  ),
+  n = bernoulli_missing_summary$n,
+  missing_percent =
+    100 * bernoulli_missing_summary$missing_category_rate,
+  zero_entropy_percent =
+    100 * bernoulli_missing_summary$missing_category_rate
+)
+
+categorical_missing_table <- data.frame(
+  distribution = "Categorical",
+  setting = categorical_missing_summary$setting,
+  n = categorical_missing_summary$n,
+  missing_percent =
+    100 * categorical_missing_summary$missing_category_rate,
+  zero_entropy_percent =
+    100 * categorical_missing_summary$zero_entropy_rate
+)
+
+missing_categories_table <- rbind(
+  bernoulli_missing_table,
+  categorical_missing_table
+)
+
+rownames(missing_categories_table) <- NULL
+
+print(missing_categories_table, row.names = FALSE)
+
+missing_categories_latex <- knitr::kable(
+  missing_categories_table,
+  format = "latex",
+  booktabs = TRUE,
+  row.names = FALSE,
+  digits = c(0, 0, 0, 2, 2),
+  col.names = c(
+    "Distribution", "Setting", "n",
+    "Missing category (%)", "Zero entropy (%)"
+  ),
+  caption = paste(
+    "Observed missing-category and zero-entropy percentages",
+    "across 5000 repetitions per setting.",
+    "A missing category means that at least one category",
+    "was not observed.",
+    "An observed zero percentage does not imply",
+    "zero theoretical probability."
+  ),
+  label = "missing-categories"
+)
+
+cat(missing_categories_latex)
+```
+
+```{r}
+
+# Compare the same Categorical entropy estimator in R and Rcpp.
+# Sampling and C++ compilation are excluded from timing.
+# The timer reported reduced nanosecond precision.
+# Both implementations agreed within numerical tolerance.
+# Speedup estimates are approximate and specific to this benchmark.
+library(Rcpp)
+library(microbenchmark)
+
+set.seed(5065)
+
+# 1. Define the R implementation.
+categorical_entropy_R <- function(x, K) {
+  p_hat <- tabulate(x, nbins = K) / length(x)
+  p_hat <- p_hat[p_hat > 0]
+  -sum(p_hat * log(p_hat))
+}
+
+# 2. Define and compile the C++ implementation.
+# Inputs are nonempty integer samples with category labels 1, ..., K.
+Rcpp::cppFunction('
+double categorical_entropy_cpp(Rcpp::IntegerVector x, int K) {
+  int n = x.size();
+  Rcpp::IntegerVector counts(K);
+
+  for (int i = 0; i < n; ++i) {
+    counts[x[i] - 1] += 1;
+  }
+
+  double entropy = 0.0;
+  for (int k = 0; k < K; ++k) {
+    if (counts[k] > 0) {
+      double p = static_cast<double>(counts[k]) / n;
+      entropy -= p * std::log(p);
+    }
+  }
+
+  return entropy;
+}
+')
+
+# 3. Set up the benchmark.
+probabilities <- list(
+  Balanced = c(0.25, 0.25, 0.25, 0.25),
+  Rare = c(0.97, 0.01, 0.01, 0.01)
+)
+
+settings <- expand.grid(
+  n = c(20, 50, 300, 500, 1000),
+  setting = names(probabilities),
+  stringsAsFactors = FALSE
+)
+
+# Generate all samples before benchmarking.
+benchmark_inputs <- lapply(seq_len(nrow(settings)), function(i) {
+  sample(
+    1:4,
+    size = settings$n[i],
+    replace = TRUE,
+    prob = probabilities[[settings$setting[i]]]
+  )
+})
+
+# 4. Check agreement and time both functions on identical inputs.
+benchmark_results <- do.call(
+  rbind,
+  lapply(seq_along(benchmark_inputs), function(i) {
+    
+    x <- benchmark_inputs[[i]]
+    
+    agreement <- isTRUE(all.equal(
+      categorical_entropy_R(x, 4L),
+      categorical_entropy_cpp(x, 4L),
+      tolerance = 1e-12
+    ))
+    stopifnot(agreement)
+    
+    # Warm up both functions.
+    invisible(categorical_entropy_R(x, 4L))
+    invisible(categorical_entropy_cpp(x, 4L))
+    
+    timings <- microbenchmark(
+      R = categorical_entropy_R(x, 4L),
+      Rcpp = categorical_entropy_cpp(x, 4L),
+      times = 200L
+    )
+    
+    # Convert nanoseconds to microseconds.
+    r_time <- median(timings$time[timings$expr == "R"]) / 1000
+    cpp_time <- median(timings$time[timings$expr == "Rcpp"]) / 1000
+    
+    data.frame(
+      setting = settings$setting[i],
+      n = length(x),
+      agreement = agreement,
+      R_median_us = r_time,
+      Rcpp_median_us = cpp_time,
+      speedup = r_time / cpp_time
+    )
+  })
+)
+
+rownames(benchmark_results) <- NULL
+
+# 5. Display and save the summary.
+print(benchmark_results, digits = 5, row.names = FALSE)
+
+dir.create("output", showWarnings = FALSE)
+
+write.csv(
+  benchmark_results,
+  file.path("output", "categorical_benchmark_summary.csv"),
+  row.names = FALSE
+)
+
+```
+
+```{r}
+# Export the benchmark results as a LaTeX table.
+# Use existing results without rerunning the benchmark.
+
+benchmark_table <- benchmark_results[
+  , c("setting", "n", "agreement",
+      "R_median_us", "Rcpp_median_us", "speedup")
+]
+
+benchmark_latex <- knitr::kable(
+  benchmark_table,
+  format = "latex",
+  booktabs = TRUE,
+  row.names = FALSE,
+  digits = c(0, 0, 0, 3, 3, 2),
+  col.names = c(
+    "Setting",
+    "n",
+    "Agreement",
+    "R time (us)",
+    "C++ time (us)",
+    "Speedup"
+  ),
+  caption = paste(
+    "Runtime comparison of R and C++ (via Rcpp) for",
+    "Categorical plug-in entropy estimation with four categories.",
+    "Times are median microseconds over 200 timing repetitions",
+    "on identical inputs, excluding sampling and compilation.",
+    "Agreement indicates numerical equivalence within the",
+    "specified tolerance. Speedup is R time divided by C++ time."
+  ),
+  label = "rcpp-benchmark"
+)
+
+# Display the LaTeX code.
+cat(benchmark_latex)
+
+
+```
