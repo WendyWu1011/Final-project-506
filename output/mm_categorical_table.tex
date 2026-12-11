@@ -1,0 +1,34 @@
+\begin{table}
+
+\caption{\label{tab:mm-categorical}Comparison of plug-in and Miller--Madow entropy estimators for the Categorical distribution. Both estimators use the same 5000 simulated samples per setting and sample size. Entropy is measured in nats.}
+\centering
+\begin{tabular}[t]{lrlrrr}
+\toprule
+Setting & n & Estimator & Bias & SD & RMSE\\
+\midrule
+Balanced & 20 & Plug-in & -0.078420 & 0.063954 & 0.101188\\
+Balanced & 20 & Miller-Madow & -0.003730 & 0.065219 & 0.065319\\
+Balanced & 50 & Plug-in & -0.030695 & 0.024430 & 0.039228\\
+Balanced & 50 & Miller-Madow & -0.000695 & 0.024430 & 0.024437\\
+Balanced & 300 & Plug-in & -0.005075 & 0.004137 & 0.006548\\
+\addlinespace
+Balanced & 300 & Miller-Madow & -0.000075 & 0.004137 & 0.004137\\
+Balanced & 500 & Plug-in & -0.002932 & 0.002406 & 0.003792\\
+Balanced & 500 & Miller-Madow & 0.000068 & 0.002406 & 0.002406\\
+Balanced & 1000 & Plug-in & -0.001489 & 0.001222 & 0.001926\\
+Balanced & 1000 & Miller-Madow & 0.000011 & 0.001222 & 0.001222\\
+\addlinespace
+Rare & 20 & Plug-in & -0.049256 & 0.143287 & 0.151504\\
+Rare & 20 & Miller-Madow & -0.035276 & 0.159557 & 0.163395\\
+Rare & 50 & Plug-in & -0.030680 & 0.104078 & 0.108496\\
+Rare & 50 & Miller-Madow & -0.018816 & 0.111916 & 0.113476\\
+Rare & 300 & Plug-in & -0.005840 & 0.045667 & 0.046034\\
+\addlinespace
+Rare & 300 & Miller-Madow & -0.001088 & 0.045964 & 0.045972\\
+Rare & 500 & Plug-in & -0.002670 & 0.035444 & 0.035541\\
+Rare & 500 & Miller-Madow & 0.000310 & 0.035474 & 0.035472\\
+Rare & 1000 & Plug-in & -0.001691 & 0.025459 & 0.025513\\
+Rare & 1000 & Miller-Madow & -0.000191 & 0.025460 & 0.025458\\
+\bottomrule
+\end{tabular}
+\end{table}

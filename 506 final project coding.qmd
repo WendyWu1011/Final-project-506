@@ -1382,3 +1382,544 @@ cat(benchmark_latex)
 
 
 ```
+
+```{r}
+# Continuous Distributions: compare gaussian and exponential distribution
+# Use existing simulation summaries without rerunning simulations.
+# Compare Gaussian and Exponential estimates on the same axes.
+
+plot_continuous_comparison <- function() {
+  
+  old_par <- par(no.readonly = TRUE)
+  on.exit(par(old_par))
+  
+  par(
+    mfrow = c(1, 3),
+    mar = c(4.2, 4.2, 2.5, 1),
+    oma = c(0, 0, 3, 0)
+  )
+  
+  gaussian <- gaussian_summary[order(gaussian_summary$n), ]
+  exponential <- exponential_summary[order(exponential_summary$n), ]
+  
+  metrics <- c("bias", "sd_estimate", "rmse")
+  titles <- c("Bias", "Stability: SD", "Accuracy: RMSE")
+  y_labels <- c("Bias (nats)", "SD (nats)", "RMSE (nats)")
+  
+  colours <- c("green", "pink")
+  
+  for (i in seq_along(metrics)) {
+    
+    metric <- metrics[i]
+    
+    # Use a common vertical scale for both distributions.
+    y_range <- range(
+      c(0, gaussian[[metric]], exponential[[metric]])
+    )
+    
+    padding <- diff(y_range) * 0.08
+    if (padding == 0) padding <- 0.01
+    
+    if (metric == "bias") {
+      y_limits <- y_range + c(-padding, padding)
+    } else {
+      y_limits <- c(0, y_range[2] + padding)
+    }
+    
+    plot(
+      gaussian$n,
+      gaussian[[metric]],
+      type = "o",
+      pch = 16,
+      lty = 1,
+      col = colours[1],
+      lwd = 2,
+      cex = 0.85,
+      xlim = range(c(gaussian$n, exponential$n)),
+      ylim = y_limits,
+      xlab = "Sample size",
+      ylab = y_labels[i],
+      main = titles[i]
+    )
+    
+    abline(h = 0, lty = 3, col = "orange")
+    
+    lines(
+      exponential$n,
+      exponential[[metric]],
+      type = "o",
+      pch = 17,
+      lty = 2,
+      col = colours[2],
+      lwd = 2,
+      cex = 0.85
+    )
+  }
+  
+  # Reset outer margins for the full-device legend overlay.
+  # The three panels retain the space reserved above them.
+  par(
+    oma = c(0, 0, 0, 0),
+    fig = c(0, 1, 0, 1),
+    mar = c(0, 0, 0, 0),
+    new = TRUE
+  )
+  
+  plot.new()
+  
+  legend(
+    "top",
+    legend = c("Gaussian: N(0,1)", "Exponential: rate = 1"),
+    col = colours,
+    pch = c(16, 17),
+    lty = c(1, 2),
+    lwd = 2,
+    horiz = TRUE,
+    bty = "n",
+    cex = 0.95
+  )
+}
+
+# Display the combined comparison plot.
+plot_continuous_comparison()
+
+# Save the updated PDF for LaTeX.
+dir.create("output", showWarnings = FALSE)
+
+pdf(
+  file = file.path("output", "continuous_comparison.pdf"),
+  width = 10,
+  height = 3.6
+)
+
+plot_continuous_comparison()
+invisible(dev.off())
+
+cat(
+  "Figure saved to:",
+  file.path(getwd(), "output", "continuous_comparison.pdf"),
+  "\n"
+)
+```
+
+```{r}
+
+# Discrete Distributions: Four-Setting Comparison
+# Use existing simulation summaries without rerunning simulations.
+# Colour identifies the distribution.
+# Line type identifies the balanced or rare-category setting.
+
+plot_discrete_comparison <- function() {
+  
+  old_par <- par(no.readonly = TRUE)
+  on.exit(par(old_par))
+  
+  par(
+    mfrow = c(1, 3),
+    mar = c(4.2, 4.2, 2.5, 1),
+    oma = c(0, 0, 4, 0)
+  )
+  
+  groups <- list(
+    subset(bernoulli_summary, p == 0.5),
+    subset(bernoulli_summary, p == 0.01),
+    subset(categorical_summary, setting == "Balanced"),
+    subset(categorical_summary, setting == "Rare")
+  )
+  
+  groups <- lapply(groups, function(dat) {
+    dat[order(dat$n), ]
+  })
+  
+  group_labels <- c(
+    "Bernoulli: Balanced (p = 0.5)",
+    "Bernoulli: Rare (p = 0.01)",
+    "Categorical: Balanced",
+    "Categorical: Rare"
+  )
+  
+  colours <- c("green", "red", "pink", "blue")
+  line_types <- c(1, 2, 1, 2)
+  point_types <- c(16, 17, 15, 18)
+  
+  metrics <- c("bias", "sd_estimate", "rmse")
+  titles <- c("Bias", "Stability: SD", "Accuracy: RMSE")
+  y_labels <- c("Bias (nats)", "SD (nats)", "RMSE (nats)")
+  
+  for (i in seq_along(metrics)) {
+    
+    metric <- metrics[i]
+    
+    # Use common axes for all four settings.
+    values <- unlist(lapply(groups, function(dat) dat[[metric]]))
+    sample_sizes <- unlist(lapply(groups, function(dat) dat$n))
+    
+    y_range <- range(c(0, values))
+    padding <- diff(y_range) * 0.08
+    if (padding == 0) padding <- 0.01
+    
+    if (metric == "bias") {
+      y_limits <- y_range + c(-padding, padding)
+    } else {
+      y_limits <- c(0, y_range[2] + padding)
+    }
+    
+    plot(
+      range(sample_sizes),
+      y_limits,
+      type = "n",
+      xlab = "Sample size",
+      ylab = y_labels[i],
+      main = titles[i]
+    )
+    
+    abline(h = 0, lty = 3, col = "orange")
+    
+    for (j in seq_along(groups)) {
+      
+      lines(
+        groups[[j]]$n,
+        groups[[j]][[metric]],
+        type = "o",
+        col = colours[j],
+        lty = line_types[j],
+        pch = point_types[j],
+        lwd = 2,
+        cex = 0.85
+      )
+    }
+  }
+  
+  # Add a shared two-row legend above the panels.
+  par(
+    oma = c(0, 0, 0, 0),
+    fig = c(0, 1, 0, 1),
+    mar = c(0, 0, 0, 0),
+    new = TRUE
+  )
+  
+  plot.new()
+  
+  legend(
+    "top",
+    legend = group_labels,
+    col = colours,
+    lty = line_types,
+    pch = point_types,
+    lwd = 2,
+    ncol = 2,
+    bty = "n",
+    cex = 0.85
+  )
+}
+
+# Display the combined plot.
+plot_discrete_comparison()
+
+# Save the updated PDF for LaTeX.
+dir.create("output", showWarnings = FALSE)
+
+pdf(
+  file = file.path("output", "discrete_comparison.pdf"),
+  width = 10,
+  height = 4
+)
+
+plot_discrete_comparison()
+invisible(dev.off())
+
+cat(
+  "Figure saved to:",
+  file.path(getwd(), "output", "discrete_comparison.pdf"),
+  "\n"
+)
+```
+
+```{r}
+# Supplementary Analysis: Miller-Madow Correction
+# Apply the Miller-Madow correction to the existing Bernoulli
+# and Categorical plug-in entropy estimates.
+# Compare bias, SD, and RMSE using the same simulated samples.
+# No new random sampling is required.
+
+# 1. Check that the required columns are available. 
+
+stopifnot(
+  all(c(
+    "p", "n", "repetition", "true_entropy",
+    "estimated_entropy", "missing_category"
+  ) %in% names(bernoulli_results)),
+  
+  all(c(
+    "setting", "K", "n", "repetition", "true_entropy",
+    "estimated_entropy", "n_missing"
+  ) %in% names(categorical_results))
+)
+
+# 2. Prepare Bernoulli results without changing the originals. --
+# Bernoulli samples contain either one or two observed categories.
+
+mm_bernoulli <- data.frame(
+  distribution = "Bernoulli",
+  setting = ifelse(bernoulli_results$p == 0.5, "Balanced", "Rare"),
+  n = bernoulli_results$n,
+  repetition = bernoulli_results$repetition,
+  true_entropy = bernoulli_results$true_entropy,
+  K_obs = ifelse(bernoulli_results$missing_category, 1L, 2L),
+  plugin = bernoulli_results$estimated_entropy
+)
+
+# 3. Prepare Categorical results. 
+# Observed categories = total categories - missing categories.
+
+mm_categorical <- data.frame(
+  distribution = "Categorical",
+  setting = categorical_results$setting,
+  n = categorical_results$n,
+  repetition = categorical_results$repetition,
+  true_entropy = categorical_results$true_entropy,
+  K_obs = categorical_results$K - categorical_results$n_missing,
+  plugin = categorical_results$estimated_entropy
+)
+
+# 4. Apply the Miller–Madow correction. -------------------------
+# Natural logarithms are used, so entropy is measured in nats.
+
+mm_results <- rbind(mm_bernoulli, mm_categorical)
+rownames(mm_results) <- NULL
+
+mm_results$correction <- (mm_results$K_obs - 1) / (2 * mm_results$n)
+
+mm_results$miller_madow <- (
+  mm_results$plugin + mm_results$correction
+)
+
+stopifnot(
+  all(is.finite(mm_results$miller_madow)),
+  all(mm_results$K_obs >= 1),
+  all(mm_results$correction >= 0)
+)
+
+# 5. Summarise both estimators for each setting and sample size. -
+
+mm_groups <- split(
+  mm_results,
+  list(
+    mm_results$distribution,
+    mm_results$setting,
+    mm_results$n
+  ),
+  drop = TRUE
+)
+
+mm_summary <- do.call(
+  rbind,
+  lapply(mm_groups, function(dat) {
+    
+    summarise_method <- function(estimates, method_name) {
+      
+      errors <- estimates - dat$true_entropy
+      
+      data.frame(
+        distribution = dat$distribution[1],
+        setting = dat$setting[1],
+        n = dat$n[1],
+        repetitions = nrow(dat),
+        true_entropy = dat$true_entropy[1],
+        estimator = method_name,
+        mean_estimate = mean(estimates),
+        bias = mean(errors),
+        sd_estimate = sd(estimates),
+        rmse = sqrt(mean(errors^2))
+      )
+    }
+    
+    rbind(
+      summarise_method(dat$plugin, "Plug-in"),
+      summarise_method(dat$miller_madow, "Miller-Madow")
+    )
+  })
+)
+
+# Put the two estimators next to each other for each sample size.
+mm_summary <- mm_summary[
+  order(
+    mm_summary$distribution,
+    mm_summary$setting,
+    mm_summary$n,
+    match(mm_summary$estimator, c("Plug-in", "Miller-Madow"))
+  ),
+]
+
+rownames(mm_summary) <- NULL
+
+# 6. Print a compact comparison table for each setting. ---------
+
+display_columns <- c(
+  "n", "estimator", "mean_estimate", "bias", "sd_estimate", "rmse"
+)
+
+for (distribution_name in c("Bernoulli", "Categorical")) {
+  for (setting_name in c("Balanced", "Rare")) {
+    
+    cat(
+      "\n", distribution_name, " - ", setting_name, "\n",
+      sep = ""
+    )
+    
+    selected_rows <- (
+      mm_summary$distribution == distribution_name &
+        mm_summary$setting == setting_name
+    )
+    
+    print(
+      mm_summary[selected_rows, display_columns],
+      digits = 6,
+      row.names = FALSE
+    )
+  }
+}
+
+# 7. Calculate changes in absolute bias, SD, and RMSE. ----------
+# Positive reductions indicate improvement after correction.
+# Negative reductions indicate deterioration.
+
+plugin_summary <- subset(mm_summary, estimator == "Plug-in")
+corrected_summary <- subset(mm_summary, estimator == "Miller-Madow")
+
+mm_comparison <- merge(
+  plugin_summary[
+    , c("distribution", "setting", "n", "bias", "sd_estimate", "rmse")
+  ],
+  corrected_summary[
+    , c("distribution", "setting", "n", "bias", "sd_estimate", "rmse")
+  ],
+  by = c("distribution", "setting", "n"),
+  suffixes = c("_plugin", "_MM")
+)
+
+mm_comparison$absolute_bias_reduction <- (
+  abs(mm_comparison$bias_plugin) - abs(mm_comparison$bias_MM)
+)
+
+mm_comparison$sd_reduction <- (
+  mm_comparison$sd_estimate_plugin - mm_comparison$sd_estimate_MM
+)
+
+mm_comparison$rmse_reduction_percent <- (
+  100 * (mm_comparison$rmse_plugin - mm_comparison$rmse_MM) /
+    mm_comparison$rmse_plugin
+)
+
+mm_comparison <- mm_comparison[
+  order(
+    mm_comparison$distribution,
+    mm_comparison$setting,
+    mm_comparison$n
+  ),
+]
+
+rownames(mm_comparison) <- NULL
+
+cat("\nPerformance changes after Miller-Madow correction:\n")
+
+print(
+  mm_comparison[
+    , c(
+      "distribution", "setting", "n",
+      "absolute_bias_reduction",
+      "sd_reduction",
+      "rmse_reduction_percent"
+    )
+  ],
+  digits = 6,
+  row.names = FALSE
+)
+
+# 8. Save the results without overwriting previous outputs. ----
+
+dir.create("output", showWarnings = FALSE)
+
+write.csv(
+  mm_summary,
+  file.path("output", "miller_madow_summary.csv"),
+  row.names = FALSE
+)
+
+write.csv(
+  mm_comparison,
+  file.path("output", "miller_madow_comparison.csv"),
+  row.names = FALSE
+)
+
+saveRDS(
+  mm_results,
+  file.path("output", "miller_madow_results.rds")
+)
+
+cat(
+  "\nFiles saved in:\n",
+  file.path(getwd(), "output"),
+  "\n"
+)
+```
+
+```{r}
+#then we need to write the latex coding for Miller-Madow 
+# Export Miller-Madow Comparison Tables for LaTeX
+# Use existing results without rerunning simulations.
+
+dir.create("output", showWarnings = FALSE)
+
+# Create and save one table for each distribution.
+for (distribution_name in c("Bernoulli", "Categorical")) {
+  
+  selected_data <- mm_summary[
+    mm_summary$distribution == distribution_name,
+  ]
+  
+  selected_data <- selected_data[
+    order(
+      selected_data$setting,
+      selected_data$n,
+      match(selected_data$estimator, c("Plug-in", "Miller-Madow"))
+    ),
+  ]
+  
+  # Keep the columns needed to compare estimator performance.
+  table_data <- selected_data[
+    , c("setting", "n", "estimator", "bias", "sd_estimate", "rmse")
+  ]
+  
+  distribution_id <- tolower(distribution_name)
+  
+  latex_table <- knitr::kable(
+    table_data,
+    format = "latex",
+    booktabs = TRUE,
+    row.names = FALSE,
+    digits = c(0, 0, 0, 6, 6, 6),
+    col.names = c(
+      "Setting", "n", "Estimator", "Bias", "SD", "RMSE"
+    ),
+    caption = paste0(
+      "Comparison of plug-in and Miller--Madow entropy estimators ",
+      "for the ", distribution_name, " distribution. ",
+      "Both estimators use the same 5000 simulated samples ",
+      "per setting and sample size. Entropy is measured in nats."
+    ),
+    label = paste0("mm-", distribution_id)
+  )
+  # Display the LaTeX code.
+  cat("\n", as.character(latex_table), "\n")
+  
+  # Save the table for Overleaf.
+  writeLines(
+    as.character(latex_table),
+    file.path(
+      "output",
+      paste0("mm_", distribution_id, "_table.tex")
+    )
+  )
+}
+```

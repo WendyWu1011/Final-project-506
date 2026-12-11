@@ -1,0 +1,34 @@
+\begin{table}
+
+\caption{\label{tab:mm-bernoulli}Comparison of plug-in and Miller--Madow entropy estimators for the Bernoulli distribution. Both estimators use the same 5000 simulated samples per setting and sample size. Entropy is measured in nats.}
+\centering
+\begin{tabular}[t]{lrlrrr}
+\toprule
+Setting & n & Estimator & Bias & SD & RMSE\\
+\midrule
+Balanced & 20 & Plug-in & -0.026356 & 0.037412 & 0.045760\\
+Balanced & 20 & Miller-Madow & -0.001356 & 0.037412 & 0.037432\\
+Balanced & 50 & Plug-in & -0.009713 & 0.013483 & 0.016616\\
+Balanced & 50 & Miller-Madow & 0.000287 & 0.013483 & 0.013485\\
+Balanced & 300 & Plug-in & -0.001671 & 0.002451 & 0.002966\\
+\addlinespace
+Balanced & 300 & Miller-Madow & -0.000005 & 0.002451 & 0.002451\\
+Balanced & 500 & Plug-in & -0.000980 & 0.001403 & 0.001711\\
+Balanced & 500 & Miller-Madow & 0.000020 & 0.001403 & 0.001403\\
+Balanced & 1000 & Plug-in & -0.000492 & 0.000707 & 0.000861\\
+Balanced & 1000 & Miller-Madow & 0.000008 & 0.000707 & 0.000707\\
+\addlinespace
+Rare & 20 & Plug-in & -0.019390 & 0.081254 & 0.083527\\
+Rare & 20 & Miller-Madow & -0.015030 & 0.090575 & 0.091804\\
+Rare & 50 & Plug-in & -0.009664 & 0.061140 & 0.061893\\
+Rare & 50 & Miller-Madow & -0.005686 & 0.065729 & 0.065968\\
+Rare & 300 & Plug-in & -0.002008 & 0.026490 & 0.026563\\
+\addlinespace
+Rare & 300 & Miller-Madow & -0.000417 & 0.026647 & 0.026647\\
+Rare & 500 & Plug-in & -0.001280 & 0.020519 & 0.020557\\
+Rare & 500 & Miller-Madow & -0.000286 & 0.020537 & 0.020537\\
+Rare & 1000 & Plug-in & -0.000603 & 0.014392 & 0.014403\\
+Rare & 1000 & Miller-Madow & -0.000103 & 0.014392 & 0.014390\\
+\bottomrule
+\end{tabular}
+\end{table}
